@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local redaction settings and output
+patterns.local.json
+*_redacted.pdf
+*_redacted.log.txt
