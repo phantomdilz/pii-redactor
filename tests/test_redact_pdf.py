@@ -20,7 +20,7 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
     source = tmp_path / "sample form.pdf"
     with pymupdf.open() as doc:
         page = doc.new_page()
-        page.insert_text((72, 72), "Sample form\n000-00-6789\n123 Sample\nStreet")
+        page.insert_text((72, 72), "123 Sample\nStreet\n000-00-6789\nSample form\n000-00-6789")
         widget = pymupdf.Widget()
         widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
         widget.field_name = "Sample field"
@@ -50,9 +50,11 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
     with pymupdf.open(source) as doc:
         doc.bake()
         for value in ("000-00-6789", "123 Sample", "Street", "Jane Example"):
-            (rect,) = doc[0].search_for(value)
-            center = (rect.tl + rect.br) * (150 / 144)
-            assert pix.pixel(int(center.x), int(center.y)) == (0, 0, 0), value
+            rects = doc[0].search_for(value)
+            assert len(rects) == (2 if value == "000-00-6789" else 1)
+            for rect in rects:
+                center = (rect.tl + rect.br) * (150 / 144)
+                assert pix.pixel(int(center.x), int(center.y)) == (0, 0, 0), value
     log = (tmp_path / "sample form_redacted.log.txt").read_text(encoding="utf-8")
     assert set(log.splitlines()) == {
         "Page 1 | Address | ***reet",
@@ -78,10 +80,9 @@ def test_image_only_page_warns_and_keeps_copy(tmp_path, capsys, monkeypatch):
 
 
 def test_unlocated_match_fails_and_batch_continues(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(redact_pdf, "load_patterns", lambda: [("Name", re.compile("Jane Example"))])
-    monkeypatch.setattr(pymupdf.Page, "search_for", lambda page, value, *, clip: [])
+    monkeypatch.setattr(redact_pdf, "load_patterns", lambda: [("Name", re.compile(r"\n(?=Jane Example)"))])
     first, second = tmp_path / "first.pdf", tmp_path / "second.pdf"
-    for path, value in ((first, "Jane Example"), (second, "Sample form")):
+    for path, value in ((first, "Sample form\nJane Example"), (second, "Sample form")):
         with pymupdf.open() as doc:
             doc.new_page().insert_text((72, 72), value)
             doc.save(path)

@@ -6,6 +6,7 @@ from pathlib import Path
 import pymupdf
 
 DPI = 150
+FLAGS = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
 
 
 def load_patterns():
@@ -32,22 +33,35 @@ def redact_pdf(source, patterns, label):
     entries = []
     zoom = DPI / 72
     with pymupdf.open(source) as doc, pymupdf.open() as redacted:
+        marks = []
         for page in doc:
+            marks.append([annot.rect for annot in page.annots(types=[pymupdf.PDF_ANNOT_REDACT])])
             page.apply_redactions()
         doc.bake()
 
         for page in doc:
             number = page.number + 1
             clip = page.rect * page.derotation_matrix
-            text = page.get_text(clip=clip)
+            text, boxes = [], []
+            for block in page.get_text("rawdict", flags=FLAGS, clip=clip)["blocks"]:
+                for line in block.get("lines", []):
+                    for span in line["spans"]:
+                        for char in span["chars"]:
+                            text.append(char["c"])
+                            boxes.append(pymupdf.Rect(char["bbox"]))
+                    text.append("\n")
+                    boxes.append(None)
+            text = "".join(text)
             if not text.strip():
                 print(f"WARNING {label}, page {number} has no extractable text. Check for a scan.")
             pix = page.get_pixmap(dpi=DPI)
             matrix = page.rotation_matrix * pymupdf.Matrix(zoom, zoom)
+            for rect in marks[page.number]:
+                pix.set_rect((rect * matrix).irect + (-2, -2, 2, 2), (0, 0, 0))
             for name, pattern in patterns:
                 for match in pattern.finditer(text):
                     value = match.group()
-                    found = page.search_for(" ".join(value.split()), clip=clip)
+                    found = [rect for rect in boxes[match.start():match.end()] if rect is not None]
                     if not found:
                         return False
                     for rect in found:
