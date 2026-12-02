@@ -16,10 +16,20 @@ def load_patterns():
     local_file = folder / "patterns.local.json"
     if local_file.exists():
         local = json.loads(local_file.read_text(encoding="utf-8"))
-        patterns.extend(
-            (name, re.compile(r"\s+".join(map(re.escape, value.split())), re.IGNORECASE))
-            for name, value in local.items() if value and value.strip()
-        )
+        for name, value in local.items():
+            if not value or not value.strip():
+                continue
+            words = value.split()
+            pattern = r"\s+".join(map(re.escape, words))
+            if name.startswith("Name") and len(words) >= 2:
+                first, *middle, last = words
+                first, last = re.escape(first), re.escape(last)
+                middles = "".join(
+                    rf"(?:\s+(?:{re.escape(word)}|{re.escape(word[0])}\.?)(?!\w))?"
+                    for word in middle
+                ) or r"(?:\s+[^\W\d_]\b\.?)?"
+                pattern = rf"(?:{first}{middles}\s+{last}|{last},\s*{first}{middles})"
+            patterns.append((name, re.compile(pattern, re.IGNORECASE)))
     return patterns
 
 

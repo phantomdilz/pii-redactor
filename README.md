@@ -10,6 +10,13 @@ Your original PDFs stay intact.
 1. Open a terminal in this folder and run `pip install -r requirements.txt`.
 2. Copy `patterns.local.example.json` to `patterns.local.json`.
 3. Replace the sample values with your name and address. Keep the labels.
+
+   For labels that start with `Name`, enter the first name, any middle names, and the last name in that order.
+   The tool also matches the last name first when a comma follows it.
+   Each middle name can appear in full, as an initial with or without a period, or be absent.
+   If you enter no middle name, the tool still allows one middle initial with or without a period.
+   Add a label such as `Name 2` for another person.
+
 4. Press **Win+R**, enter `shell:sendto`, and press **Enter**.
 5. Copy `Redact PII.cmd` into that folder.
 6. In the copy, replace `%~dp0redact_pdf.py` with the full path to `redact_pdf.py`.

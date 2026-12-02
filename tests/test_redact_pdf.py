@@ -10,6 +10,33 @@ import pymupdf
 import redact_pdf
 
 
+def test_load_patterns_matches_name_variants(tmp_path, monkeypatch):
+    monkeypatch.setattr(redact_pdf, "__file__", str(tmp_path / "redact_pdf.py"))
+    (tmp_path / "patterns.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "patterns.local.json").write_text(
+        json.dumps({
+            "Name": "Jane Ann Example", "Name 2": "Sam Sample",
+            "Name 3": "Pat Lee Ray Sample", "Contact": "Jane Ann Example",
+        }),
+        encoding="utf-8",
+    )
+    patterns = dict(redact_pdf.load_patterns())
+    for label, variants in {
+        "Name": (
+            "Jane Ann Example", "Jane A. Example", "Jane A Example",
+            "Jane Example", "Example, Jane Ann", "Example, Jane A.",
+            "jane\nann example",
+        ),
+        "Name 2": ("Sam Q. Sample", "Sample, Sam Q"),
+        "Name 3": ("Pat L. Ray Sample", "Sample, Pat R."),
+    }.items():
+        for variant in variants:
+            assert patterns[label].fullmatch(variant), (label, variant)
+    assert patterns["Name"].search("Example, Jane arrived")[0] == "Example, Jane"
+    assert patterns["Contact"].fullmatch("jane\nann example")
+    assert not patterns["Contact"].search("Jane A. Example")
+
+
 def test_redacts_pixels_and_drops_pdf_details(tmp_path):
     folder = Path(redact_pdf.__file__).parent
     for name in ("redact_pdf.py", "patterns.json"):
