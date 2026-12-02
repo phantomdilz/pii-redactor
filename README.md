@@ -1,7 +1,9 @@
 # PDF redactor
 
-This tool makes a redacted copy of each PDF on your PC. It removes matching text,
-annotations, form fields, and metadata. Your original PDFs stay intact.
+This tool makes a redacted copy of each PDF on your PC. The copy contains only
+page images with matching areas blacked out. You cannot select or search its
+text. The copy omits bookmarks, attachments, form data, and metadata.
+Your original PDFs stay intact.
 
 ## Set up on Windows
 
@@ -22,8 +24,8 @@ The tool puts `<name>_redacted.pdf` and `<name>_redacted.log.txt` next to each
 original. The log shows the page number, pattern name, and a masked match such
 as `***6789`. If the output PDF already exists, the tool leaves it in place.
 
-The tool checks the saved copy and deletes it if a match remains. It warns if a
-page has no extractable text. The tool has no optical character recognition
-(OCR), so it cannot check text in scans or images.
+If the tool cannot locate a match on a page, it warns and skips that PDF. It
+warns if a page has no extractable text. The tool has no optical character
+recognition (OCR), so it cannot check text in scans or images.
 
 Open each redacted PDF and check every page by eye before you share it.

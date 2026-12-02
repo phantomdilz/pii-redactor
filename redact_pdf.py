@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pymupdf
 
+DPI = 150
+
 
 def load_patterns():
     folder = Path(__file__).resolve().parent
@@ -14,8 +16,8 @@ def load_patterns():
     if local_file.exists():
         local = json.loads(local_file.read_text(encoding="utf-8"))
         patterns.extend(
-            (name, re.compile(re.escape(value), re.IGNORECASE))
-            for name, value in local.items() if value
+            (name, re.compile(r"\s+".join(map(re.escape, value.split())), re.IGNORECASE))
+            for name, value in local.items() if value and value.strip()
         )
     return patterns
 
@@ -28,45 +30,41 @@ def redact_pdf(source, patterns, label):
     output = source.with_name(f"{source.stem}_redacted.pdf")
     log = output.with_suffix(".log.txt")
     entries = []
-    with pymupdf.open(source) as doc:
+    zoom = DPI / 72
+    with pymupdf.open(source) as doc, pymupdf.open() as redacted:
+        for page in doc:
+            page.apply_redactions()
+        doc.bake()
+
         for page in doc:
             number = page.number + 1
-            for annot in list(page.annots()):
-                page.delete_annot(annot)
-            for link in page.get_links():
-                page.delete_link(link)
-            for widget in list(page.widgets()):
-                page.delete_widget(widget)
-
-            text = page.get_text()
+            clip = page.rect * page.derotation_matrix
+            text = page.get_text(clip=clip)
             if not text.strip():
                 print(f"WARNING {label}, page {number} has no extractable text. Check for a scan.")
+            pix = page.get_pixmap(dpi=DPI)
+            matrix = page.rotation_matrix * pymupdf.Matrix(zoom, zoom)
             for name, pattern in patterns:
                 for match in pattern.finditer(text):
                     value = match.group()
-                    for rect in page.search_for(value):
-                        page.add_redact_annot(rect, fill=(0, 0, 0))
+                    found = page.search_for(" ".join(value.split()), clip=clip)
+                    if not found:
+                        return False
+                    for rect in found:
+                        pix.set_rect((rect * matrix).irect + (-2, -2, 2, 2), (0, 0, 0))
                     entries.append(f"Page {number} | {name} | {mask(value)}\n")
-            page.apply_redactions()
 
-        doc.set_metadata({})
-        doc.del_xml_metadata()
+            new_page = redacted.new_page(width=page.rect.width, height=page.rect.height)
+            new_page.insert_image(new_page.rect, pixmap=pix)
+
         output.touch(exist_ok=False)
         try:
-            doc.save(output, garbage=4, deflate=True)
+            redacted.save(output, garbage=4, deflate=True)
             log.write_text("".join(entries), encoding="utf-8")
-            with pymupdf.open(output) as saved:
-                for page in saved:
-                    text = page.get_text()
-                    if any(pattern.search(text) for _, pattern in patterns):
-                        break
-                else:
-                    return True
         except Exception:
             output.unlink()
             raise
-        output.unlink()
-        return False
+        return True
 
 
 def main(filenames):
@@ -93,7 +91,7 @@ def main(filenames):
             if passed:
                 print(f"{label} redacted.")
                 continue
-            print(f"WARNING {label} NOT redacted. A match remains in the saved copy.")
+            print(f"WARNING {label} NOT redacted. A match remains without a redaction area.")
         failed = True
     return int(failed)
 

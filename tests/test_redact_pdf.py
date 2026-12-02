@@ -10,39 +10,26 @@ import pymupdf
 import redact_pdf
 
 
-def test_redacts_text_and_removes_pdf_details(tmp_path):
+def test_redacts_pixels_and_drops_pdf_details(tmp_path):
     folder = Path(redact_pdf.__file__).parent
     for name in ("redact_pdf.py", "patterns.json"):
         shutil.copyfile(folder / name, tmp_path / name)
     (tmp_path / "patterns.local.json").write_text(
-        json.dumps({"Name": "Jane Example"}), encoding="utf-8"
+        json.dumps({"Name": "Jane Example", "Address": "123 Sample Street"}), encoding="utf-8"
     )
-    values = {
-        "SSN": "123-45-6789",
-        "Card or account": "4111 1111 1111 1111",
-        "Date of birth": "12/31/1990",
-        "Email": "jane@example.test",
-        "US phone": "(202) 555-0100",
-        "Name": "JANE EXAMPLE",
-    }
     source = tmp_path / "sample form.pdf"
     with pymupdf.open() as doc:
         page = doc.new_page()
-        page.insert_text((72, 72), "\n".join(["Sample form", *values.values()]))
-        page.add_text_annot((72, 200), "Sample note")
-        page.insert_link({
-            "kind": pymupdf.LINK_URI,
-            "from": pymupdf.Rect(72, 245, 140, 260),
-            "uri": "https://example.test",
-        })
+        page.insert_text((72, 72), "Sample form\n000-00-6789\n123 Sample\nStreet")
         widget = pymupdf.Widget()
         widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
         widget.field_name = "Sample field"
-        widget.field_value = "Sample value"
+        widget.field_value = "Jane Example"
         widget.rect = pymupdf.Rect(72, 275, 180, 295)
         page.add_widget(widget)
+        doc.set_toc([[1, "Jane Example", 1]])
+        doc.embfile_add("sample.txt", b"Jane Example")
         doc.set_metadata({"author": "Jane Example", "title": "Sample form"})
-        doc.set_xml_metadata("<sample>Jane Example</sample>")
         doc.save(source)
     original = source.read_bytes()
 
@@ -54,18 +41,25 @@ def test_redacts_text_and_removes_pdf_details(tmp_path):
     assert source.read_bytes() == original
     with pymupdf.open(tmp_path / "sample form_redacted.pdf") as saved:
         page = saved[0]
-        assert page.get_text().strip() == "Sample form"
-        keys = ("title", "author", "subject", "keywords", "creator", "producer",
-                "creationDate", "modDate", "trapped")
-        assert all(not saved.metadata[key] for key in keys)
-        assert not saved.get_xml_metadata()
-        assert not list(page.annots()) and not page.get_links() and not list(page.widgets())
+        assert not page.get_text()
+        assert not list(page.annots()) and not list(page.widgets())
+        assert not saved.get_toc() and not saved.embfile_count()
+        assert not saved.metadata["author"] and not saved.metadata["title"]
+        (image,) = page.get_images()
+        pix = pymupdf.Pixmap(saved, image[0])
+    with pymupdf.open(source) as doc:
+        doc.bake()
+        for value in ("000-00-6789", "123 Sample", "Street", "Jane Example"):
+            (rect,) = doc[0].search_for(value)
+            center = (rect.tl + rect.br) * (150 / 144)
+            assert pix.pixel(int(center.x), int(center.y)) == (0, 0, 0), value
     log = (tmp_path / "sample form_redacted.log.txt").read_text(encoding="utf-8")
-    lines = log.splitlines()
-    for name, value in values.items():
-        assert f"Page 1 | {name} | ***{value[-4:]}" in lines
-        assert value not in log
-    assert all(value not in result.stdout + result.stderr for value in values.values())
+    assert set(log.splitlines()) == {
+        "Page 1 | Address | ***reet",
+        "Page 1 | Card or account | ***6789",
+        "Page 1 | Name | ***mple",
+        "Page 1 | SSN | ***6789",
+    }
 
 
 def test_image_only_page_warns_and_keeps_copy(tmp_path, capsys, monkeypatch):
@@ -83,9 +77,9 @@ def test_image_only_page_warns_and_keeps_copy(tmp_path, capsys, monkeypatch):
         assert saved[0].get_images()
 
 
-def test_saved_match_fails_and_batch_continues(tmp_path, capsys, monkeypatch):
+def test_unlocated_match_fails_and_batch_continues(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(redact_pdf, "load_patterns", lambda: [("Name", re.compile("Jane Example"))])
-    monkeypatch.setattr(pymupdf.Page, "search_for", lambda page, value: [])
+    monkeypatch.setattr(pymupdf.Page, "search_for", lambda page, value, *, clip: [])
     first, second = tmp_path / "first.pdf", tmp_path / "second.pdf"
     for path, value in ((first, "Jane Example"), (second, "Sample form")):
         with pymupdf.open() as doc:
@@ -93,6 +87,7 @@ def test_saved_match_fails_and_batch_continues(tmp_path, capsys, monkeypatch):
             doc.save(path)
 
     assert redact_pdf.main([first, second]) == 1
-    assert "WARNING first.pdf NOT redacted" in capsys.readouterr().out
+    assert "WARNING first.pdf NOT redacted. A match remains" in capsys.readouterr().out
     assert not (tmp_path / "first_redacted.pdf").exists()
+    assert not (tmp_path / "first_redacted.log.txt").exists()
     assert (tmp_path / "second_redacted.pdf").exists()
