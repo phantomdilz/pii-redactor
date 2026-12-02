@@ -7,7 +7,7 @@ Your original PDFs stay intact.
 
 ## Set up on Windows
 
-You need [Python 3](https://www.python.org/downloads/) and
+You need [Python 3.11 or newer](https://www.python.org/downloads/) and
 [Git](https://git-scm.com/download/win). Run the commands below in PowerShell.
 
 1. Download the tool into your user folder:
@@ -19,7 +19,7 @@ You need [Python 3](https://www.python.org/downloads/) and
 2. Install the libraries it needs:
 
    ```powershell
-   cd $env:USERPROFILE\pii-redactor; pip install -r requirements.txt
+   cd $env:USERPROFILE\pii-redactor; python -m pip install -r requirements.txt
    ```
 
 3. Create your own patterns file and open it:
