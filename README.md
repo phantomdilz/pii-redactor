@@ -7,9 +7,29 @@ Your original PDFs stay intact.
 
 ## Set up on Windows
 
-1. Open a terminal in this folder and run `pip install -r requirements.txt`.
-2. Copy `patterns.local.example.json` to `patterns.local.json`.
-3. Replace the sample values with your name and address. Keep the labels.
+You need [Python 3](https://www.python.org/downloads/) and
+[Git](https://git-scm.com/download/win). Run the commands below in PowerShell.
+
+1. Download the tool into your user folder:
+
+   ```powershell
+   git clone https://github.com/phantomdilz/pii-redactor $env:USERPROFILE\pii-redactor
+   ```
+
+2. Install the libraries it needs:
+
+   ```powershell
+   cd $env:USERPROFILE\pii-redactor; pip install -r requirements.txt
+   ```
+
+3. Create your own patterns file and open it:
+
+   ```powershell
+   Copy-Item patterns.local.example.json patterns.local.json; notepad patterns.local.json
+   ```
+
+   Replace the sample values with your name and address. Keep the labels, and save the file.
+   Git does not upload this file, so your details stay on your PC.
 
    For labels that start with `Name`, enter the first name, any middle names, and the last name in that order.
    The tool also matches the last name first when a comma follows it.
@@ -17,10 +37,14 @@ Your original PDFs stay intact.
    If you enter no middle name, the tool still allows one middle initial with or without a period.
    Add a label such as `Name 2` for another person.
 
-4. Press **Win+R**, enter `shell:sendto`, and press **Enter**.
-5. Copy `Redact PII.cmd` into that folder.
-6. In the copy, replace `%~dp0redact_pdf.py` with the full path to `redact_pdf.py`.
-   Keep the quotation marks around the path.
+4. Add the tool to the right-click **Send to** menu:
+   - Press **Win+R**, enter `shell:sendto`, and press **Enter**.
+   - Copy `Redact PII.cmd` from the `pii-redactor` folder into the folder that opens.
+   - Open the copy in Notepad. Replace `%~dp0redact_pdf.py` with the full path to
+     `redact_pdf.py`, such as `C:\Users\<you>\pii-redactor\redact_pdf.py`.
+     Keep the quotation marks around the path, and save the file.
+
+To update the tool later, run `git pull` in the `pii-redactor` folder.
 
 ## Redact PDFs
 

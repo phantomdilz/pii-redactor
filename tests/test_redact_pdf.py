@@ -17,6 +17,7 @@ def test_load_patterns_matches_name_variants(tmp_path, monkeypatch):
         json.dumps({
             "Name": "Jane Ann Example", "Name 2": "Sam Sample",
             "Name 3": "Pat Lee Ray Sample", "Contact": "Jane Ann Example",
+            "Name 4": "Jane A Example",
         }),
         encoding="utf-8",
     )
@@ -26,6 +27,7 @@ def test_load_patterns_matches_name_variants(tmp_path, monkeypatch):
             "Jane Ann Example", "Jane A. Example", "Jane A Example",
             "Jane Example", "Example, Jane Ann", "Example, Jane A.",
             "jane\nann example",
+            "Example , Jane Ann",
         ),
         "Name 2": ("Sam Q. Sample", "Sample, Sam Q"),
         "Name 3": ("Pat L. Ray Sample", "Sample, Pat R."),
@@ -33,6 +35,8 @@ def test_load_patterns_matches_name_variants(tmp_path, monkeypatch):
         for variant in variants:
             assert patterns[label].fullmatch(variant), (label, variant)
     assert patterns["Name"].search("Example, Jane arrived")[0] == "Example, Jane"
+    assert not patterns["Name"].search("Example, Janet signed")
+    assert patterns["Name 4"].search("Example, Jane A.")[0] == "Example, Jane A."
     assert patterns["Contact"].fullmatch("jane\nann example")
     assert not patterns["Contact"].search("Jane A. Example")
 
