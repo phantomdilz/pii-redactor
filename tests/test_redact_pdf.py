@@ -21,6 +21,7 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
     with pymupdf.open() as doc:
         page = doc.new_page()
         page.insert_text((72, 72), "123 Sample\nStreet\n000-00-6789\nSample form\n000-00-6789")
+        page.insert_text((72, 180), "123456789012345\n9876 543210")
         widget = pymupdf.Widget()
         widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
         widget.field_name = "Sample field"
@@ -49,7 +50,7 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
         pix = pymupdf.Pixmap(saved, image[0])
     with pymupdf.open(source) as doc:
         doc.bake()
-        for value in ("000-00-6789", "123 Sample", "Street", "Jane Example"):
+        for value in ("000-00-6789", "123 Sample", "Street", "Jane Example", "123456789012345", "9876 543210"):
             rects = doc[0].search_for(value)
             assert len(rects) == (2 if value == "000-00-6789" else 1)
             for rect in rects:
@@ -58,6 +59,8 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
     log = (tmp_path / "sample form_redacted.log.txt").read_text(encoding="utf-8")
     assert set(log.splitlines()) == {
         "Page 1 | Address | ***reet",
+        "Page 1 | Card or account | ***2345",
+        "Page 1 | Card or account | ***3210",
         "Page 1 | Card or account | ***6789",
         "Page 1 | Name | ***mple",
         "Page 1 | SSN | ***6789",
