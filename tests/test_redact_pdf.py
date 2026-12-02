@@ -14,6 +14,8 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
     folder = Path(redact_pdf.__file__).parent
     for name in ("redact_pdf.py", "patterns.json"):
         shutil.copyfile(folder / name, tmp_path / name)
+    card_pattern = json.loads((tmp_path / "patterns.json").read_text(encoding="utf-8"))["Card or account"]
+    assert re.findall(card_pattern, "123456789012345\u20289876 543210") == ["123456789012345", "9876 543210"]
     (tmp_path / "patterns.local.json").write_text(
         json.dumps({"Name": "Jane Example", "Address": "123 Sample Street"}), encoding="utf-8"
     )
