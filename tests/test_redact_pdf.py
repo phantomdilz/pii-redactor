@@ -18,6 +18,7 @@ def test_load_patterns_matches_name_variants(tmp_path, monkeypatch):
             "Name": "Jane Ann Example", "Name 2": "Sam Sample",
             "Name 3": "Pat Lee Ray Sample", "Contact": "Jane Ann Example",
             "Name 4": "Jane A Example",
+            "Name 5": "Jane D'Arcy Example",
         }),
         encoding="utf-8",
     )
@@ -37,6 +38,9 @@ def test_load_patterns_matches_name_variants(tmp_path, monkeypatch):
     assert patterns["Name"].search("Example, Jane arrived")[0] == "Example, Jane"
     assert not patterns["Name"].search("Example, Janet signed")
     assert patterns["Name 4"].search("Example, Jane A.")[0] == "Example, Jane A."
+    assert patterns["Name 5"].search("Example, Jane D'Arcy")[0] == "Example, Jane D'Arcy"
+    assert patterns["Name 5"].search("Jane D'Arcy Example")[0] == "Jane D'Arcy Example"
+    assert patterns["Name 5"].search("Example, Jane D.")[0] == "Example, Jane D."
     assert patterns["Contact"].fullmatch("jane\nann example")
     assert not patterns["Contact"].search("Jane A. Example")
 
