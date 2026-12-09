@@ -34,7 +34,7 @@ You need [Python 3.11 or newer](https://www.python.org/downloads/) and
    For labels that start with `Name`, enter the first name, any middle names, and the last name in that order.
    The tool also matches the last name first when a comma follows it.
    Each middle name can appear in full, as an initial with or without a period, or be absent.
-   If you enter no middle name, the tool still allows one middle initial with or without a period.
+   If you enter no middle name, the tool still allows one middle word, in full or as an initial, such as `Jane Marie Example`.
    Add a label such as `Name 2` for another person.
 
 4. Add the tool to the right-click **Send to** menu:
