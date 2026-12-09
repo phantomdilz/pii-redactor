@@ -27,7 +27,7 @@ def load_patterns():
                 middles = "".join(
                     rf"(?:\s+(?:{re.escape(word)}|{re.escape(word[0])})\.?(?!\w))?"
                     for word in middle
-                ) or r"(?:\s+[^\W\d_]\b\.?)?"
+                ) or r"(?:\s+[^\W\d_]+(?:['-][^\W\d_]+)*\.?)?"
                 pattern = rf"(?<!\w)(?:{first}{middles}\s+{last}|{last}\s*,\s*{first}{middles})(?!\w)"
             patterns.append((name, re.compile(pattern, re.IGNORECASE)))
     return patterns
