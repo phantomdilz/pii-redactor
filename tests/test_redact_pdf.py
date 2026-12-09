@@ -19,6 +19,7 @@ def test_load_patterns_matches_name_variants(tmp_path, monkeypatch):
             "Name 3": "Pat Lee Ray Sample", "Contact": "Jane Ann Example",
             "Name 4": "Jane A Example",
             "Name 5": "Jane D'Arcy Example",
+            "Name 6": "Jane Example",
         }),
         encoding="utf-8",
     )
@@ -32,6 +33,7 @@ def test_load_patterns_matches_name_variants(tmp_path, monkeypatch):
         ),
         "Name 2": ("Sam Q. Sample", "Sample, Sam Q"),
         "Name 3": ("Pat L. Ray Sample", "Sample, Pat R."),
+        "Name 6": ("JANE MARIE EXAMPLE", "Example, Jane Marie", "Jane D'Arcy Example"),
     }.items():
         for variant in variants:
             assert patterns[label].fullmatch(variant), (label, variant)
@@ -59,6 +61,9 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
         page = doc.new_page()
         page.insert_text((72, 72), "123 Sample\nStreet\n000-00-6789\nSample form\n000-00-6789")
         page.insert_text((72, 180), "123456789012345\n9876 543210")
+        line = "JANE MARIE EXAMPLE - INDIVIDUAL - TOD"
+        page.insert_text((540 - pymupdf.get_text_length(line, "hebo", 11), 360), line, fontname="hebo", fontsize=11)
+        page.insert_text((72, 380), "Account # Q12-345678")
         widget = pymupdf.Widget()
         widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
         widget.field_name = "Sample field"
@@ -87,7 +92,8 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
         pix = pymupdf.Pixmap(saved, image[0])
     with pymupdf.open(source) as doc:
         doc.bake()
-        for value in ("000-00-6789", "123 Sample", "Street", "Jane Example", "123456789012345", "9876 543210"):
+        for value in ("000-00-6789", "123 Sample", "Street", "Jane Example", "123456789012345", "9876 543210",
+                      "JANE MARIE EXAMPLE", "Q12-345678"):
             rects = doc[0].search_for(value)
             assert len(rects) == (2 if value == "000-00-6789" else 1)
             for rect in rects:
@@ -98,7 +104,9 @@ def test_redacts_pixels_and_drops_pdf_details(tmp_path):
         "Page 1 | Address | ***reet",
         "Page 1 | Card or account | ***2345",
         "Page 1 | Card or account | ***3210",
+        "Page 1 | Card or account | ***5678",
         "Page 1 | Card or account | ***6789",
+        "Page 1 | Name | ***MPLE",
         "Page 1 | Name | ***mple",
         "Page 1 | SSN | ***6789",
     }
